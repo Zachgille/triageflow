@@ -108,7 +108,7 @@ A typical support workflow is:
 TriageFlow is a modular monolith with a separate worker process.
 
 <p align="center">
-  <img src="docs/assets/TriageFlow_System_Overview.png" alt="TriageFlow system architecture diagram" width="1000">
+  <img src="docs/assets/TriageFlow_System_Overview.png" alt="TriageFlow system overview: the support agent uses the Next.js web app, which sends requests with a Clerk sign-in token to the NestJS API, which reads and writes one company's data in PostgreSQL. A separate worker schedules jobs in Redis and BullMQ and records SLA breaches and daily stats in PostgreSQL." width="1000">
 </p>
 
 The main components are:
@@ -124,6 +124,16 @@ The main components are:
 The API owns authorization and business rules. Controllers do not call Prisma directly; tenant-owned data access goes through repositories and services that receive `RequestContext`.
 
 Clerk provides identity, while TriageFlow owns application memberships, roles, and permissions. The API applies tenant-scoped authorization before accessing PostgreSQL. Redis and BullMQ support scheduled background work, while the worker handles SLA checks and analytics rollups. Workers reuse tenant-scoped data-access rules and rely on database uniqueness for idempotency.
+
+### How a new comment is checked and saved
+
+Every comment passes the same checks before anything is written. A request without a valid sign-in token, from someone who is not an active member of the company, without permission for that kind of comment, or for another company's ticket is stopped with nothing saved.
+
+<p align="center">
+  <img src="docs/assets/TriageFlow_Comment_Workflow.png" alt="TriageFlow comment workflow: the browser sends the comment; the API checks the sign-in token and company membership; CommentService checks the comment permission and that the ticket belongs to the company; PostgreSQL saves the comment and an audit log entry in one transaction. Failed checks stop the request with a 401, 403, or 404. A public staff reply marks the ticket as answered; an internal note never counts as a reply." width="1000">
+</p>
+
+Both diagrams are generated from code in [`docs/assets/make_diagrams.py`](docs/assets/make_diagrams.py) (Python and Matplotlib).
 
 ## Tech Stack
 
