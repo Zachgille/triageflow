@@ -2,6 +2,11 @@
   <img src="docs/assets/TriageFlow_Banner.png" alt="TriageFlow: multi-company help desk with per-company data isolation" width="900">
 </p>
 
+<p align="center">
+  <a href="https://github.com/Zachgille/triageflow/actions/workflows/ci.yml"><img src="https://github.com/Zachgille/triageflow/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT"></a>
+</p>
+
 TriageFlow is a help desk for support teams. Many companies can share one copy of the app, and each company only ever sees its own tickets, comments, and reports. In the code, each company is called a **tenant** and has its own **workspace**. Support agents work through a queue of tickets, reply to customers, and leave internal notes for their team, while background jobs flag tickets that miss their response deadlines.
 
 I built TriageFlow to show backend-heavy full-stack engineering: keeping each company's data separate, enforcing access rules on the server, audit logging, background jobs, and measured performance.
@@ -17,6 +22,7 @@ I built TriageFlow to show backend-heavy full-stack engineering: keeping each co
 - [Security Model](#security-model)
 - [FAQ](#faq)
 - [Documentation](#documentation)
+- [License](#license)
 
 ## Features
 
@@ -156,9 +162,9 @@ The main components are:
 - `packages/shared`: shared TypeScript types
 - `infra`: Docker Compose (PostgreSQL 16, Redis 7) and k6 load-test scripts
 
-The API owns authorization and business rules. Controllers do not call Prisma directly; tenant-owned data access goes through repositories and services that receive `RequestContext`.
+The API makes every access decision. Clerk only confirms who someone is. TriageFlow's own database records which companies each person belongs to and what their role lets them do. Before the API reads or changes anything, it works out who is asking and for which company, and every database lookup is limited to that company. The code that handles web requests never talks to the database directly. It goes through a data layer that applies that limit every time.
 
-Clerk provides identity, while TriageFlow owns application memberships, roles, and permissions. The API applies tenant-scoped authorization before accessing PostgreSQL. Redis and BullMQ support scheduled background work, while the worker handles SLA checks and analytics rollups. Workers reuse the same tenant-scoped data-access rules, and database uniqueness rules make sure a job that runs twice doesn't create duplicates.
+The worker runs scheduled jobs through Redis and BullMQ. It checks for tickets that missed their SLA deadlines and builds the daily analytics summaries. It follows the same one-company-at-a-time rule as the API, and the database rejects duplicate records, so a job that runs twice doesn't create duplicates.
 
 ### How a new comment is checked and saved
 
@@ -244,11 +250,13 @@ That's expected. A new workspace starts empty. Create a ticket from the queue to
 ## Documentation
 
 - [docs/README.md](docs/README.md): documentation index
-- [docs/ARCHITECTURE_SUMMARY.md](docs/ARCHITECTURE_SUMMARY.md): interview-oriented architecture summary
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): architecture in depth
 - [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md): 3-5 minute walkthrough script
 - [docs/PERFORMANCE.md](docs/PERFORMANCE.md): benchmark methodology and results
 - [docs/TEST_PLAN.md](docs/TEST_PLAN.md): test strategy
 - [docs/SECURITY.md](docs/SECURITY.md): threat model
 - [docs/LOCAL_DEV.md](docs/LOCAL_DEV.md): local setup
-- [docs/RESUME_BULLETS.md](docs/RESUME_BULLETS.md): measured resume/interview phrasing
-- [docs/REPO_HYGIENE.md](docs/REPO_HYGIENE.md): publication checklist
+
+## License
+
+TriageFlow is released under the [MIT License](LICENSE).
